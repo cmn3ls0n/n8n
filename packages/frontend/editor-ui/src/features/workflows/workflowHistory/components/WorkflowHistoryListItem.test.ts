@@ -183,4 +183,39 @@ describe('WorkflowHistoryListItem', () => {
 
 		expect(getByText(`Version ${item.versionId.substring(0, 8)}`)).toBeInTheDocument();
 	});
+
+	it('should show an In review label and View review link on the pinned version', () => {
+		const item = { ...workflowHistoryDataFactory(), name: 'Version 0f12389' };
+		const { getByText, getByTestId } = renderComponent({
+			pinia,
+			props: {
+				item,
+				index: 0,
+				actions,
+				inReviewVersionId: item.versionId,
+				reviewRequestId: 'review-1',
+			},
+		});
+
+		expect(getByText(/\(In review\)/)).toBeInTheDocument();
+		const link = getByTestId('workflow-history-view-review-link');
+		expect(link).toHaveTextContent('View review');
+	});
+
+	it('should not show the View review link when the viewer is not a participant', () => {
+		const item = { ...workflowHistoryDataFactory(), name: 'Version 0f12389' };
+		const { getByText, queryByTestId } = renderComponent({
+			pinia,
+			props: {
+				item,
+				index: 0,
+				actions,
+				inReviewVersionId: item.versionId,
+				reviewRequestId: null,
+			},
+		});
+
+		expect(getByText(/\(In review\)/)).toBeInTheDocument();
+		expect(queryByTestId('workflow-history-view-review-link')).not.toBeInTheDocument();
+	});
 });

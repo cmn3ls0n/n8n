@@ -1587,7 +1587,7 @@ describe('POST /workflow-review-requests/:workflowReviewRequestId/decision', () 
 	});
 
 	test('returns 403 for the requesting author without admin override', async () => {
-		const { request } = await seedRequest(member);
+		const { request } = await seedRequest(member, {}, [owner.id]);
 
 		await memberAgent
 			.post(`/workflow-review-requests/${request.id}/decision`)
@@ -1600,7 +1600,7 @@ describe('POST /workflow-review-requests/:workflowReviewRequestId/decision', () 
 		});
 	});
 
-	test('returns 403 for a user who became an author via update-version', async () => {
+	test('allows an assigned reviewer to decide after they update the review version', async () => {
 		const { request, workflow } = await seedRequest(owner);
 		await createWorkflowHistoryItem(workflow.id, { versionId: 'version-2' });
 
@@ -1616,7 +1616,7 @@ describe('POST /workflow-review-requests/:workflowReviewRequestId/decision', () 
 		await memberAgent
 			.post(`/workflow-review-requests/${request.id}/decision`)
 			.send({ decision: 'approved' })
-			.expect(403);
+			.expect(200);
 	});
 
 	test('allows the instance owner to decide their own review (admin override)', async () => {
@@ -2017,6 +2017,7 @@ describe('GET /workflow-review-requests', () => {
 			// Neither applies to a pending review
 			decisionBy: null,
 			approvedVersionPublicationState: null,
+			userInvolvedInReview: true,
 		});
 	});
 
@@ -2046,6 +2047,41 @@ describe('GET /workflow-review-requests', () => {
 			.query({ workflowId: workflow.id, take: 1 })
 			.expect(200);
 		expect(editorResponse.body.data.data[0].description).toBe('Confidential description');
+	});
+
+	test('marks only authors and assigned reviewers as involved', async () => {
+		const workflow = await createWorkflow({}, teamProject);
+		const versionId = uuid();
+		await createWorkflowHistoryItem(workflow.id, { versionId });
+		const request = await requestRepository.createRequest(
+			{
+				projectId: teamProject.id,
+				title: 'Review',
+				createdById: owner.id,
+			},
+			{},
+		);
+		await linkRequestToWorkflow(request.id, workflow.id, versionId);
+		await authorRepository.addAuthor({ workflowReviewRequestId: request.id, userId: owner.id }, {});
+		await reviewerRepository.setReviewers(request.id, [member.id]);
+
+		const authorResponse = await ownerAgent
+			.get('/workflow-review-requests')
+			.query({ workflowId: workflow.id, take: 1 })
+			.expect(200);
+		expect(authorResponse.body.data.data[0].userInvolvedInReview).toBe(true);
+
+		const reviewerResponse = await memberAgent
+			.get('/workflow-review-requests')
+			.query({ workflowId: workflow.id, take: 1 })
+			.expect(200);
+		expect(reviewerResponse.body.data.data[0].userInvolvedInReview).toBe(true);
+
+		const uninvolvedResponse = await viewerAgent
+			.get('/workflow-review-requests')
+			.query({ workflowId: workflow.id, take: 1 })
+			.expect(200);
+		expect(uninvolvedResponse.body.data.data[0].userInvolvedInReview).toBe(false);
 	});
 
 	test('returns the newest review, closed included, with take=1 and no state filter', async () => {
@@ -3356,13 +3392,23 @@ describe('GET /workflow-review-requests/:workflowReviewRequestId', () => {
 		// `missing_reviewer_permission` cannot happen over HTTP. The eligibility service
 		// unit tests cover that branch.
 
-		test('tells an assigned author why they cannot decide their own review', async () => {
+		test('lets an assigned author decide', async () => {
 			const workflow = await createWorkflow({}, teamProject);
 			const request = await seedRequest(workflow.id, null, member);
 			await reviewerRepository.addReviewers(
 				{ workflowReviewRequestId: request.id, userIds: [member.id] },
 				{},
 			);
+
+			const response = await memberAgent.get(`/workflow-review-requests/${request.id}`).expect(200);
+
+			expect(response.body.data.viewerCanDecide).toBe(true);
+			expect(response.body.data.viewerDecisionIneligibilityReason).toBeNull();
+		});
+
+		test('tells a non-assigned author why they cannot decide their own review', async () => {
+			const workflow = await createWorkflow({}, teamProject);
+			const request = await seedRequest(workflow.id, null, member);
 
 			const response = await memberAgent.get(`/workflow-review-requests/${request.id}`).expect(200);
 

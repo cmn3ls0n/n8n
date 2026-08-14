@@ -30,6 +30,8 @@ const props = defineProps<{
 	isListLoading?: boolean;
 	publishedVersionId?: string;
 	isWorkflowDiffsEnabled?: boolean;
+	inReviewVersionId?: string | null;
+	reviewRequestId?: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -221,6 +223,8 @@ const pruneTimeDisplay = computed(() => {
 					:actions="getActions(versionEntry.item, versionEntry.originalIndex)"
 					:is-workflow-diffs-enabled="props.isWorkflowDiffsEnabled"
 					:is-grouped="true"
+					:in-review-version-id="props.inReviewVersionId"
+					:review-request-id="props.reviewRequestId"
 					@action="onAction"
 					@preview="onPreview"
 					@compare="onCompare"
@@ -238,6 +242,8 @@ const pruneTimeDisplay = computed(() => {
 				:is-published="entry.item.versionId === props.publishedVersionId"
 				:actions="getActions(entry.item, entry.originalIndex)"
 				:is-workflow-diffs-enabled="props.isWorkflowDiffsEnabled"
+				:in-review-version-id="props.inReviewVersionId"
+				:review-request-id="props.reviewRequestId"
 				@action="onAction"
 				@preview="onPreview"
 				@compare="onCompare"

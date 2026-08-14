@@ -23,6 +23,7 @@ const review = (
 	updatedAt: '2026-07-20T10:00:00.000Z',
 	decisionBy: null,
 	approvedVersionPublicationState: null,
+	userInvolvedInReview: false,
 	...overrides,
 });
 
@@ -123,6 +124,7 @@ describe('reviewStatus.store', () => {
 			review({
 				id: 'req-9',
 				workflowVersionId: 'ver-9',
+				userInvolvedInReview: true,
 			}),
 		);
 		expect(store.hasOpenReview('workflow-1')).toBe(true);

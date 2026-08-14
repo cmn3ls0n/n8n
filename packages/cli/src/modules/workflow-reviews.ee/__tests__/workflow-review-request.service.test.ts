@@ -583,6 +583,8 @@ describe('WorkflowReviewRequestService', () => {
 				[latestReviewRow(overrides)],
 				1,
 			]);
+			authorRepository.isAuthor.mockResolvedValue(false);
+			reviewerRepository.isReviewer.mockResolvedValue(false);
 		};
 
 		const reviewer = loadedUser({
@@ -636,6 +638,7 @@ describe('WorkflowReviewRequestService', () => {
 						lastName: 'Viewer',
 					},
 					approvedVersionPublicationState: null,
+					userInvolvedInReview: false,
 				},
 			]);
 			expect(publishHistoryRepository.getVersionPublicationStates).not.toHaveBeenCalled();
@@ -698,7 +701,38 @@ describe('WorkflowReviewRequestService', () => {
 			expect(data[0]).toMatchObject({
 				decisionBy: null,
 				approvedVersionPublicationState: null,
+				userInvolvedInReview: false,
 			});
+		});
+
+		it('marks the viewer as involved when they are an author', async () => {
+			mockLatestReview();
+			authorRepository.isAuthor.mockResolvedValue(true);
+
+			const { data } = await service.list(user, query);
+
+			expect(authorRepository.isAuthor).toHaveBeenCalledWith(
+				{ workflowReviewRequestId: 'req-1', userId: user.id },
+				{},
+			);
+			expect(data[0]?.userInvolvedInReview).toBe(true);
+		});
+
+		it('marks the viewer as involved when they are an assigned reviewer', async () => {
+			mockLatestReview();
+			reviewerRepository.isReviewer.mockResolvedValue(true);
+
+			const { data } = await service.list(user, query);
+
+			expect(data[0]?.userInvolvedInReview).toBe(true);
+		});
+
+		it('does not mark an uninvolved viewer as involved', async () => {
+			mockLatestReview();
+
+			const { data } = await service.list(user, query);
+
+			expect(data[0]?.userInvolvedInReview).toBe(false);
 		});
 
 		it('enriches many rows with one lookup per derived field', async () => {
@@ -722,6 +756,8 @@ describe('WorkflowReviewRequestService', () => {
 				],
 				4,
 			]);
+			authorRepository.isAuthor.mockResolvedValue(false);
+			reviewerRepository.isReviewer.mockResolvedValue(false);
 			userRepository.findManyByIds.mockResolvedValue([
 				reviewer,
 				loadedUser({ id: 'user-3', email: 'other@example.com' }),

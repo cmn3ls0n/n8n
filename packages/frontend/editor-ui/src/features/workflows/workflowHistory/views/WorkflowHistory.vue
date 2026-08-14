@@ -44,6 +44,8 @@ import type { WorkflowVersionFormModalEventBusEvents } from '../components/Workf
 import type { WorkflowHistoryAction } from '@/features/workflows/workflowHistory/types';
 import { useUsersStore } from '@n8n/stores/users.store';
 import { getPublishedVersionId } from '../utils';
+import { useWorkflowReviewsFeature } from '@/features/workflow-reviews/composables/useWorkflowReviewsFeature';
+import { useWorkflowReviewStatusStore } from '@/features/workflow-reviews/reviewStatus.store';
 
 type WorkflowHistoryActionRecord = {
 	[K in Uppercase<WorkflowHistoryActionTypes[number]>]: Lowercase<K>;
@@ -74,6 +76,8 @@ const workflowsListStore = useWorkflowsListStore();
 const usersStore = useUsersStore();
 const settingsStore = useSettingsStore();
 const workflowActivate = useWorkflowActivate();
+const reviewStatusStore = useWorkflowReviewStatusStore();
+const { isWorkflowReviewsEnabled } = useWorkflowReviewsFeature();
 
 const isNamedVersionsEnabled = computed(
 	() => settingsStore.isEnterpriseFeatureEnabled[EnterpriseEditionFeature.NamedVersions],
@@ -123,6 +127,16 @@ const publishedWorkflowVersionId = computed(() => {
 
 	return publishedVersionId;
 });
+
+const openReview = computed(() =>
+	isWorkflowReviewsEnabled.value ? reviewStatusStore.openReviewRequest(workflowId.value) : null,
+);
+
+const inReviewVersionId = computed(() => openReview.value?.workflowVersionId ?? null);
+
+const reviewRequestId = computed(() =>
+	openReview.value?.userInvolvedInReview ? openReview.value.id : null,
+);
 
 const actions = computed<Array<UserAction<IUser>>>(() =>
 	availableActionTypes.value.map((value) => ({
@@ -205,6 +219,9 @@ onBeforeMount(async () => {
 		const [workflow] = await Promise.all([
 			workflowsListStore.fetchWorkflow(workflowId.value),
 			loadMore({ take: requestNumberOfItems.value }),
+			isWorkflowReviewsEnabled.value
+				? reviewStatusStore.fetchStatus(workflowId.value)
+				: Promise.resolve(),
 		]);
 		publishedWorkflow.value = workflow;
 		isListLoading.value = false;
@@ -657,6 +674,8 @@ watchEffect(async () => {
 				:is-list-loading="isListLoading"
 				:published-version-id="publishedWorkflowVersionId"
 				:is-workflow-diffs-enabled="isWorkflowDiffsEnabled"
+				:in-review-version-id="inReviewVersionId"
+				:review-request-id="reviewRequestId"
 				@action="onAction"
 				@preview="onPreview"
 				@compare="({ id }) => openCompareView(id)"

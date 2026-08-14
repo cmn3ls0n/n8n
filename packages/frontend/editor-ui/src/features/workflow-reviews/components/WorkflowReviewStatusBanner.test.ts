@@ -21,6 +21,7 @@ const review = (
 	updatedAt: '2026-07-20T10:00:00.000Z',
 	decisionBy: null,
 	approvedVersionPublicationState: null,
+	userInvolvedInReview: false,
 	...overrides,
 });
 

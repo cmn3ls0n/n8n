@@ -9,7 +9,8 @@ import type {
 import { useI18n } from '@n8n/i18n';
 import type { IUser } from 'n8n-workflow';
 
-import { N8nActionToggle, N8nIconButton, N8nTooltip, N8nText } from '@n8n/design-system';
+import { N8nActionToggle, N8nIconButton, N8nLink, N8nTooltip, N8nText } from '@n8n/design-system';
+import { WORKFLOW_REVIEW_REQUESTS_VIEW } from '@/features/workflow-reviews/constants';
 import {
 	getLastPublishedVersion,
 	formatTimestamp,
@@ -33,6 +34,8 @@ const props = withDefaults(
 		isPublished?: boolean;
 		isGrouped?: boolean;
 		isWorkflowDiffsEnabled?: boolean;
+		inReviewVersionId?: string | null;
+		reviewRequestId?: string | null;
 	}>(),
 	{
 		compareWith: null,
@@ -40,6 +43,8 @@ const props = withDefaults(
 		isPublished: false,
 		isGrouped: false,
 		isWorkflowDiffsEnabled: false,
+		inReviewVersionId: null,
+		reviewRequestId: null,
 	},
 );
 const emit = defineEmits<{
@@ -80,12 +85,22 @@ const versionName = computed(() => {
 	});
 });
 
+const isInReview = computed(
+	() => !!props.inReviewVersionId && props.inReviewVersionId === props.item.versionId,
+);
+
+const showViewReviewLink = computed(() => isInReview.value && !!props.reviewRequestId);
+
 const versionStatus = computed<WorkflowHistoryVersionStatus>(() => {
 	if (props.isPublished) {
 		return 'published';
 	}
 
-	return props.index === 0 ? 'latest' : 'default';
+	if (isInReview.value || props.index === 0) {
+		return 'latest';
+	}
+
+	return 'default';
 });
 
 const getPublishedUserName = (userId: string | undefined | null) => {
@@ -201,7 +216,10 @@ onMounted(() => {
 					<div :class="$style.mainRow">
 						<N8nText size="small" :bold="true" color="text-dark" :class="$style.mainLine">
 							{{ versionName }}
-							<template v-if="props.isPublished">
+							<template v-if="isInReview">
+								({{ i18n.baseText('workflowHistory.item.inReview') }})
+							</template>
+							<template v-else-if="props.isPublished">
 								({{ i18n.baseText('workflowHistory.item.active') }})
 							</template>
 						</N8nText>
@@ -214,6 +232,19 @@ onMounted(() => {
 							{{ formattedCreatedAt }}
 						</N8nText>
 					</div>
+					<N8nLink
+						v-if="showViewReviewLink"
+						size="small"
+						:class="$style.viewReviewLink"
+						data-test-id="workflow-history-view-review-link"
+						:to="{
+							name: WORKFLOW_REVIEW_REQUESTS_VIEW,
+							params: { reviewRequestId: props.reviewRequestId },
+						}"
+						@click.stop
+					>
+						{{ i18n.baseText('workflowHistory.item.viewReview') }}
+					</N8nLink>
 				</div>
 				<N8nTooltip
 					v-if="props.isWorkflowDiffsEnabled"
@@ -358,6 +389,11 @@ $hoverBackground: var(--color--background--light-1);
 .metaTime {
 	white-space: nowrap;
 	flex-shrink: 0;
+}
+
+.viewReviewLink {
+	align-self: flex-start;
+	line-height: var(--line-height--sm);
 }
 
 .actions {

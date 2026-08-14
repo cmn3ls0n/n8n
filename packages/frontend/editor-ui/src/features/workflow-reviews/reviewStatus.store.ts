@@ -88,6 +88,7 @@ export const useWorkflowReviewStatusStore = defineStore('workflowReviewStatus', 
 			description,
 			decisionBy: null,
 			approvedVersionPublicationState: null,
+			userInvolvedInReview: true,
 		};
 	};
 

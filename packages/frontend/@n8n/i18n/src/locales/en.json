@@ -4669,6 +4669,8 @@
 	"workflowHistory.item.unsaved.title": "Unsaved version",
 	"workflowHistory.item.latest": "Latest saved",
 	"workflowHistory.item.active": "Published",
+	"workflowHistory.item.inReview": "In review",
+	"workflowHistory.item.viewReview": "View review",
 	"workflowHistory.item.publishedBy": "Published by",
 	"workflowHistory.item.currentChanges": "Current changes",
 	"workflowHistory.item.compareTooltip.compareLine": "Compare “{name}”",

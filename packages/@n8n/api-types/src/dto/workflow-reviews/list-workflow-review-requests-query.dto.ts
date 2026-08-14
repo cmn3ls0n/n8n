@@ -43,6 +43,10 @@ export interface WorkflowReviewRequestForWorkflow extends WorkflowReviewRequestS
 	decisionBy: WorkflowReviewEligibleReviewer | null;
 	/** Only derived for an approved review; `null` otherwise. */
 	approvedVersionPublicationState: WorkflowReviewApprovedPublicationState | null;
+	/**
+	 * True when the viewer takes part in this review as an author or assigned reviewer
+	 */
+	userInvolvedInReview: boolean;
 }
 
 export interface WorkflowReviewRequestList {
